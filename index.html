@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoyalPlay Arena — Gaming & Rewards Platform</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <div class="brand">
+        <span class="brand-badge">RP</span>
+        <span>RoyalPlay Arena</span>
+      </div>
+
+      <nav class="nav-links">
+        <a href="#games">गेम्स</a>
+        <a href="#wallet">वॉलेट</a>
+        <a href="#support">सपोर्ट</a>
+        <button class="btn btn-outline" id="openAdminBtn">मास्टर पैनल</button>
+        <button class="btn btn-primary" id="openAuthBtn">लॉगिन / रजिस्टर</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <span class="tag">मोबाइल, टैबलेट और कंप्यूटर पर उपलब्ध</span>
+        <h1>खेलें पसंदीदा गेम्स, मैनेज करें अपना वॉलेट</h1>
+        <p>
+          तीन पत्ती, एविएटर और अन्य गेम्स के लिए आकर्षक इंटरफ़ेस, तेज़ OTP अकाउंट सिस्टम,
+          तुरंत विथड्रॉल रिक्वेस्ट और पूरा मास्टर कंट्रोल।
+        </p>
+        <div class="hero-actions">
+          <a href="#games" class="btn btn-primary">गेम्स देखें</a>
+          <button class="btn btn-secondary" id="quickDepositBtn">रिचार्ज करें</button>
+        </div>
+      </div>
+
+      <div class="wallet-card" id="wallet">
+        <div class="wallet-top">
+          <span>उपलब्ध बैलेंस</span>
+          <span class="status-pill" id="userStatus">Guest Mode</span>
+        </div>
+        <div class="balance-amount" id="balanceDisplay">₹0.00</div>
+        <p class="wallet-note">रियल-मनी ट्रांजैक्शन सुरक्षित सर्वर और पेमेंट गेटवे से जुड़े होने चाहिए।</p>
+        <div class="wallet-actions">
+          <button class="btn btn-primary" id="depositBtn">डिपॉज़िट (रिचार्ज)</button>
+          <button class="btn btn-outline" id="withdrawBtn">विथड्रॉल रिक्वेस्ट</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Games Section -->
+  <section class="section" id="games">
+    <div class="container">
+      <div class="section-head">
+        <h2>लोकप्रिय गेम्स</h2>
+        <p>हर स्क्रीन साइज के अनुसार ऑटो-एडजस्ट होने वाला गेम कार्ड लेआउट</p>
+      </div>
+
+      <div class="games-grid">
+        <article class="game-card">
+          <div class="game-banner teen-patti">तीन पत्ती (Teen Patti)</div>
+          <div class="game-body">
+            <h3>क्लासिक तीन पत्ती</h3>
+            <p>तेज़ राउंड्स, स्पष्ट बेट लिमिट्स और पारदर्शी कमीशन सिस्टम।</p>
+            <button class="btn btn-primary full-width play-btn" data-game="तीन पत्ती">खेलें</button>
+          </div>
+        </article>
+
+        <article class="game-card">
+          <div class="game-banner aviator">एविएटर (Aviator)</div>
+          <div class="game-body">
+            <h3>स्काई एविएटर</h3>
+            <p>लाइव मल्टीप्लायर ग्राफ और ऑटो/मैनुअल कैश-आउट कंट्रोल।</p>
+            <button class="btn btn-primary full-width play-btn" data-game="एविएटर">खेलें</button>
+          </div>
+        </article>
+
+        <article class="game-card">
+          <div class="game-banner color-game">कलर प्रेडिक्शन / आर्केड</div>
+          <div class="game-body">
+            <h3>क्विक चैलेंज</h3>
+            <p>कम समय वाले राउंड्स और मोबाइल-फ्रेंडली क्विक कंट्रोल।</p>
+            <button class="btn btn-primary full-width play-btn" data-game="क्विक चैलेंज">खेलें</button>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Customer Support Section -->
+  <section class="section alt-bg" id="support">
+    <div class="container support-box">
+      <div>
+        <h2>कस्टमर सपोर्ट (Customer Support)</h2>
+        <p>अकाउंट, पेमेंट या विथड्रॉल से जुड़ी किसी भी सहायता के लिए सीधे संपर्क करें:</p>
+      </div>
+      <div class="support-contacts">
+        <div class="contact-item">
+          <strong>ईमेल:</strong>
+          <a href="mailto:ps999info@gmail.com">ps999info@gmail.com</a>
+        </div>
+        <div class="contact-item">
+          <strong>मोबाइल / हेल्पलाइन:</strong>
+          <a href="tel:9685701658">9685701658</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- OTP Auth Modal -->
+  <div class="modal" id="authModal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>मोबाइल OTP से अकाउंट बनाएं / लॉगिन करें</h3>
+        <button class="close-btn" data-close="authModal">&times;</button>
+      </div>
+      <form id="otpAuthForm">
+        <label>मोबाइल नंबर (10 अंक)</label>
+        <div class="inline-group">
+          <input type="tel" id="phoneInput" maxlength="10" placeholder="98XXXXXXXX" required />
+          <button type="button" class="btn btn-outline" id="sendOtpBtn">OTP भेजें</button>
+        </div>
+
+        <label>OTP कोड</label>
+        <input type="text" id="otpInput" maxlength="6" placeholder="6-अंकों का OTP डालें" required />
+
+        <label>पासवर्ड बनाएं / दर्ज करें</label>
+        <input type="password" id="passwordInput" minlength="6" placeholder="कम से कम 6 अक्षर" required />
+
+        <button type="submit" class="btn btn-primary full-width">अकाउंट जारी रखें</button>
+        <p class="form-msg" id="authMsg"></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Master Panel Preview Modal -->
+  <div class="modal" id="adminModal" aria-hidden="true">
+    <div class="modal-card wide-modal">
+      <div class="modal-head">
+        <h3>मास्टर कंट्रोल पैनल (Owner Overview)</h3>
+        <button class="close-btn" data-close="adminModal">&times;</button>
+      </div>
+      <div class="admin-stats">
+        <div class="stat-box">
+          <span>प्लेटफॉर्म कमीशन (House Edge)</span>
+          <strong id="houseEdgeDisplay">5%</strong>
+        </div>
+        <div class="stat-box">
+          <span>पेंडिंग विथड्रॉल रिक्वेस्ट</span>
+          <strong id="pendingWithdrawalsCount">0</strong>
+        </div>
+        <div class="stat-box">
+          <span>सपोर्ट नंबर</span>
+          <strong>9685701658</strong>
+        </div>
+      </div>
+      <div class="admin-control-row">
+        <label for="edgeRange">कमीशन / हाउस मार्जिन सेट करें (%):</label>
+        <input type="range" id="edgeRange" min="1" max="20" value="5" />
+      </div>
+      <div class="withdrawal-list" id="withdrawalList">
+        <p class="muted">अभी कोई विथड्रॉल रिक्वेस्ट नहीं है।</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
