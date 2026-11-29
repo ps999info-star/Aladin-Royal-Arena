@@ -1,10 +1,14 @@
+const API_BASE = "https://aladin-royal-arena.onrender.com";
+
+
 const state = {
+  token: null,
   loggedInUser: null,
   balance: 0,
   houseEdge: 5,
   soundEnabled: true,
-  generatedOtp: null,
-  withdrawals: []
+  withdrawals: [],
+  adminKey: ""
 };
 
 function playSound(type = "click") {
@@ -74,24 +78,87 @@ function closeModal(modal) {
 
 function renderUI() {
   el.soundToggleBtn.textContent = state.soundEnabled ? "🔊 साउंड: ON" : "🔇 साउंड: OFF";
-  el.balanceDisplay.textContent = `₹${state.balance.toFixed(2)}`;
+  el.balanceDisplay.textContent = `₹${Number(state.balance || 0).toFixed(2)}`;
   el.userStatus.textContent = state.loggedInUser ? `+91 ${state.loggedInUser}` : "Guest Mode";
   el.openAuthBtn.textContent = state.loggedInUser ? "अकाउंट बदलें" : "लॉगिन / रजिस्टर";
   el.houseEdgeDisplay.textContent = `${state.houseEdge}%`;
-  el.pendingWithdrawalsCount.textContent = state.withdrawals.length;
+  el.edgeRange.value = state.houseEdge;
 
-  if (!state.withdrawals.length) {
-    el.withdrawalList.innerHTML = `<p class="muted">अभी कोई विथड्रॉल रिक्वेस्ट नहीं है।</p>`;
+  const pendingOnly = state.withdrawals.filter((w) => w.status === "PENDING");
+  el.pendingWithdrawalsCount.textContent = pendingOnly.length;
+
+  if (!pendingOnly.length) {
+    el.withdrawalList.innerHTML = `<p class="muted">अभी कोई पेंडिंग विथड्रॉल रिक्वेस्ट नहीं है (मास्टर डेटा देखने के लिए Admin Key डालें)।</p>`;
   } else {
-    el.withdrawalList.innerHTML = state.withdrawals
+    el.withdrawalList.innerHTML = pendingOnly
       .map(
-        (w, i) => `
+        (w) => `
         <div class="withdrawal-item">
-          <span>#${i + 1} | ${w.user} — <strong>₹${w.amount}</strong></span>
-          <button class="btn btn-secondary" type="button" onclick="approveWithdrawal(${i})">Approve</button>
+          <span>${w.phone} — <strong>₹${w.amount}</strong> (${w.status})</span>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-secondary" type="button" onclick="decideWithdrawal('${w.id}', 'APPROVE')">Approve</button>
+            <button class="btn btn-outline" type="button" onclick="decideWithdrawal('${w.id}', 'REJECT')">Reject</button>
+          </div>
         </div>`
       )
       .join("");
+  }
+}
+
+async function fetchHealth() {
+  try {
+    const res = await fetch(`${API_BASE}/api/health`);
+    const data = await res.json();
+    if (data.ok && typeof data.houseEdgePercent === "number") {
+      state.houseEdge = data.houseEdgePercent;
+      renderUI();
+    }
+  } catch (_err) {
+    // Server offline or unreachable
+  }
+}
+
+async function refreshWallet() {
+  if (!state.token) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/wallet`, {
+      headers: { Authorization: `Bearer ${state.token}` }
+    });
+    const data = await res.json();
+    if (data.ok) {
+      state.balance = data.balance;
+      renderUI();
+    }
+  } catch (_err) {
+    playSound("alert");
+  }
+}
+
+async function loadAdminOverview() {
+  if (!state.adminKey) {
+    const enteredKey = prompt("मास्टर पैनल खोलने के लिए अपनी .env वाली ADMIN_KEY डालें:");
+    if (!enteredKey) return;
+    state.adminKey = enteredKey.trim();
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/api/admin/overview`, {
+      headers: { "x-admin-key": state.adminKey }
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      playSound("alert");
+      alert(data.message || "Admin Key सही नहीं है।");
+      state.adminKey = "";
+      return;
+    }
+    state.houseEdge = data.stats.houseEdgePercent;
+    state.withdrawals = data.withdrawals || [];
+    renderUI();
+    openModal(el.adminModal);
+  } catch (_err) {
+    playSound("alert");
+    alert("सर्वर से कनेक्ट नहीं हो पाया। जांचें कि node server.js चल रहा है।");
   }
 }
 
@@ -102,10 +169,7 @@ el.soundToggleBtn.addEventListener("click", () => {
 });
 
 el.openAuthBtn.addEventListener("click", () => openModal(el.authModal));
-el.openAdminBtn.addEventListener("click", () => {
-  renderUI();
-  openModal(el.adminModal);
-});
+el.openAdminBtn.addEventListener("click", loadAdminOverview);
 
 document.querySelectorAll("[data-close]").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -113,101 +177,210 @@ document.querySelectorAll("[data-close]").forEach((btn) => {
   });
 });
 
-el.sendOtpBtn.addEventListener("click", () => {
+el.sendOtpBtn.addEventListener("click", async () => {
   const phone = el.phoneInput.value.trim();
   if (!/^\d{10}$/.test(phone)) {
     playSound("alert");
     el.authMsg.textContent = "कृपया सही 10 अंकों का मोबाइल नंबर डालें।";
     return;
   }
-  playSound("coin");
-  state.generatedOtp = String(Math.floor(100000 + Math.random() * 900000));
-  el.authMsg.textContent = `OTP जनरेट हुआ: ${state.generatedOtp} (लाइव में यह Backend SMS API से भेजा जाएगा)`;
+
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/send-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      playSound("alert");
+      el.authMsg.textContent = data.message || "OTP भेजने में समस्या आई।";
+      return;
+    }
+    playSound("coin");
+    el.authMsg.textContent = data.devOtpPreview
+      ? `OTP जनरेट हुआ: ${data.devOtpPreview} (लाइव में SMS से आएगा)`
+      : "OTP भेज दिया गया है।";
+  } catch (_err) {
+    playSound("alert");
+    el.authMsg.textContent = "सर्वर से संपर्क नहीं हो सका।";
+  }
 });
 
-el.otpAuthForm.addEventListener("submit", (e) => {
+el.otpAuthForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const phone = el.phoneInput.value.trim();
   const otp = el.otpInput.value.trim();
-  const pass = el.passwordInput.value;
+  const password = el.passwordInput.value;
 
-  if (!/^\d{10}$/.test(phone) || pass.length < 6) {
-    playSound("alert");
-    el.authMsg.textContent = "10 अंकों का नंबर और कम से कम 6 अक्षर का पासवर्ड डालें।";
-    return;
-  }
-  if (!state.generatedOtp || otp !== state.generatedOtp) {
-    playSound("alert");
-    el.authMsg.textContent = "OTP सही नहीं है।";
-    return;
-  }
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone, otp, password })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      playSound("alert");
+      el.authMsg.textContent = data.message || "लॉगिन/रजिस्टर विफल रहा।";
+      return;
+    }
 
-  playSound("coin");
-  state.loggedInUser = phone;
-  closeModal(el.authModal);
-  renderUI();
+    playSound("coin");
+    state.token = data.token;
+    state.loggedInUser = data.user.phone;
+    state.balance = data.user.balance;
+    el.authMsg.textContent = "";
+    closeModal(el.authModal);
+    renderUI();
+    await refreshWallet();
+  } catch (_err) {
+    playSound("alert");
+    el.authMsg.textContent = "सर्वर एरर आया।";
+  }
 });
 
-function handleDeposit() {
-  if (!state.loggedInUser) {
+async function handleDeposit() {
+  if (!state.token) {
     openModal(el.authModal);
     return;
   }
-  const amount = Number(prompt("रिचार्ज राशि (₹) डालें:", "100"));
-  if (!amount || amount <= 0) {
+  const amount = Number(prompt("रिचार्ज राशि (₹) डालें (कम से कम ₹10):", "100"));
+  if (!amount || amount < 10) {
     playSound("alert");
     return;
   }
-  playSound("coin");
-  state.balance += amount;
-  renderUI();
-  alert(`₹${amount} वॉलेट में जोड़ा गया (UI Preview)। लाइव पेमेंट गेटवे वेरिफिकेशन Backend पर होगा।`);
+
+  try {
+    const res = await fetch(`${API_BASE}/api/wallet/deposit`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${state.token}`
+      },
+      body: JSON.stringify({ amount, paymentRef: "Local-Test-Deposit" })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      playSound("alert");
+      alert(data.message || "डिपॉज़िट नहीं हो सका।");
+      return;
+    }
+    playSound("coin");
+    state.balance = data.balance;
+    renderUI();
+    alert(`₹${amount} वॉलेट में जोड़ा गया।`);
+  } catch (_err) {
+    playSound("alert");
+    alert("सर्वर से संपर्क नहीं हो सका।");
+  }
 }
 
 el.depositBtn.addEventListener("click", handleDeposit);
 el.quickDepositBtn.addEventListener("click", handleDeposit);
 
-el.withdrawBtn.addEventListener("click", () => {
-  if (!state.loggedInUser) {
+el.withdrawBtn.addEventListener("click", async () => {
+  if (!state.token) {
     openModal(el.authModal);
     return;
   }
-  const amount = Number(prompt("विथड्रॉल राशि (₹) डालें:", "50"));
-  if (!amount || amount <= 0 || amount > state.balance) {
+  const amount = Number(prompt("विथड्रॉल राशि (₹) डालें (कम से कम ₹50):", "50"));
+  if (!amount || amount < 50 || amount > state.balance) {
     playSound("alert");
     alert("अमान्य राशि या अपर्याप्त बैलेंस।");
     return;
   }
-  playSound("coin");
-  state.balance -= amount;
-  state.withdrawals.push({ user: state.loggedInUser, amount });
-  renderUI();
-  alert("विथड्रॉल रिक्वेस्ट मास्टर पैनल में भेज दी गई है।");
+
+  try {
+    const res = await fetch(`${API_BASE}/api/wallet/withdraw`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${state.token}`
+      },
+      body: JSON.stringify({ amount })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      playSound("alert");
+      alert(data.message || "विथड्रॉल रिक्वेस्ट नहीं भेजी जा सकी।");
+      return;
+    }
+    playSound("coin");
+    state.balance = data.balance;
+    renderUI();
+    alert("विथड्रॉल रिक्वेस्ट सर्वर और मास्टर पैनल में भेज दी गई है।");
+  } catch (_err) {
+    playSound("alert");
+    alert("सर्वर से संपर्क नहीं हो सका।");
+  }
 });
 
-el.edgeRange.addEventListener("input", (e) => {
-  state.houseEdge = Number(e.target.value);
-  renderUI();
+el.edgeRange.addEventListener("change", async (e) => {
+  const newEdge = Number(e.target.value);
+  if (!state.adminKey) {
+    state.houseEdge = newEdge;
+    renderUI();
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/api/admin/house-edge`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-admin-key": state.adminKey
+      },
+      body: JSON.stringify({ houseEdgePercent: newEdge })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      playSound("coin");
+      state.houseEdge = data.houseEdgePercent;
+      renderUI();
+    }
+  } catch (_err) {
+    playSound("alert");
+  }
 });
 
-window.approveWithdrawal = function (index) {
-  playSound("coin");
-  const item = state.withdrawals[index];
-  state.withdrawals.splice(index, 1);
-  renderUI();
-  alert(`₹${item.amount} (${item.user}) की रिक्वेस्ट स्वीकृत (Approve) की गई।`);
+window.decideWithdrawal = async function (id, action) {
+  if (!state.adminKey) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/admin/withdrawals/${id}/decision`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-admin-key": state.adminKey
+      },
+      body: JSON.stringify({ action })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      playSound("alert");
+      alert(data.message || "कार्रवाई पूरी नहीं हो सकी।");
+      return;
+    }
+    playSound("coin");
+    state.withdrawals = state.withdrawals.map((w) => (w.id === id ? data.withdrawal : w));
+    await refreshWallet();
+    renderUI();
+  } catch (_err) {
+    playSound("alert");
+  }
 };
 
 document.querySelectorAll(".play-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    if (!state.loggedInUser) {
+    if (!state.token) {
       openModal(el.authModal);
       return;
     }
     playSound("coin");
-    alert(`${btn.dataset.game} खुल रहा है।`);
+    alert(`${btn.dataset.game} खुल रहा है। (House Edge: ${state.houseEdge}%)`);
   });
 });
 
 renderUI();
+fetchHealth();
 
